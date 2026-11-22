@@ -31,7 +31,7 @@ The command-line workflow uses its own [demonstration data](../../src/cmp/data/d
 Verify the workbook with its SHA-256 checksum.
 
 ```text
-29f2eb5538a582e8680433c37dc086e9733c35883018b7fb7590980b1198162b
+e8727fc7a3ad0a6bba8d92e123edab6e00da46455e10a15093210619d4c99027
 ```
 
 This template is licensed under the [MIT License](../../LICENSE).

@@ -16,6 +16,6 @@
   "tables/mic_series.tsv": "4dd679b1fcf9f69b23e970aa7f3ec2f9651ab1336d7fdd6fcc9127a822d4f668",
   "tables/provenance.json": "a40b568cfb50a819e2cd591972551e128920f32108cde87c75a4bab3507f1fcc",
   "tables/summary.json": "b434c2dcd878c5844917d17cc9b2020663bf596dbba1afa73505edb11a4d2eab",
-  "templates/interlaboratory-data-collection/README.md": "7d1ae8f56077a9f9f4fa2cb4dc0965969a53db6c9f213202c364470e5e930ed3",
-  "templates/interlaboratory-data-collection/collection_template.xlsx": "29f2eb5538a582e8680433c37dc086e9733c35883018b7fb7590980b1198162b"
+  "templates/interlaboratory-data-collection/README.md": "b8660d4448f23f198ee6e9f924e89b708bc7f0ebf1d30ddadd9f9be7fe5e2d98",
+  "templates/interlaboratory-data-collection/collection_template.xlsx": "e8727fc7a3ad0a6bba8d92e123edab6e00da46455e10a15093210619d4c99027"
 }
