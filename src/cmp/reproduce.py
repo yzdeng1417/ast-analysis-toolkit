@@ -74,12 +74,12 @@ def summarize(table):
     return records
 
 
-def run(output, mode):
+def run(output, mode="saved", *, strict_env=False):
     output.mkdir(parents=True, exist_ok=False)
     metadata = read_table("wells.tsv")
     if mode == "train":
         from cmp.retrain import retrain
-        scores = retrain(DATA, metadata, output).assign(arm="full")
+        scores = retrain(DATA, metadata, output, strict_env=strict_env).assign(arm="full")
     else:
         scores = read_table("scores.tsv")
     if (metadata.row_id.duplicated().any() or scores.row_id.duplicated().any()
@@ -110,8 +110,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=["saved", "train"], default="saved")
     parser.add_argument("--output", type=Path, required=True, help="New directory for computed results")
+    parser.add_argument(
+        "--strict-env",
+        action="store_true",
+        help="Require exact reference Python and package versions in --mode train",
+    )
     args = parser.parse_args()
-    print(json.dumps(run(args.output, args.mode), indent=2))
+    print(json.dumps(run(args.output, args.mode, strict_env=args.strict_env), indent=2))
 
 
 if __name__ == "__main__":

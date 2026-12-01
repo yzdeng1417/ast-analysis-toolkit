@@ -1,8 +1,8 @@
-"""TSV → per-block tensors.
+"""TSV loading and block-structured feature arrays.
 
-``CMPArrays`` is the lightweight, framework-agnostic representation used by
-training/evaluation/explain. Conversion to a torch ``Dataset`` happens in
-:mod:`cmp.neural` to keep this module importable without torch.
+``CMPArrays`` is a lightweight NumPy container shared across :mod:`cmp.training`
+and :mod:`cmp.evaluation`. Conversion to PyTorch tensors happens in
+:mod:`cmp.torch_data` so this module remains importable without ``torch``.
 """
 from __future__ import annotations
 
@@ -54,9 +54,10 @@ def load_cmp_tsv(
 ) -> CMPArrays:
     """Load a TSV and split columns into semantic blocks.
 
-    By default the schema is the bundled :mod:`cmp.feature_schema`. Pass an
-    alternative for experiments. ``has_label`` is auto-detected from the
-    presence of ``schema.label`` in the columns when not given.
+    By default the schema is loaded from the bundled ``feature_schema.yaml`` via
+    :func:`cmp.schema.load_schema`. Pass an alternative for experiments.
+    ``has_label`` is auto-detected from the presence of ``schema.label`` in the
+    columns when not given.
     """
     schema = schema or load_schema()
     with Path(path).open(encoding="utf-8", newline="") as stream:

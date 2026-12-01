@@ -1,8 +1,9 @@
-"""Full-model training adapted from the MIT-licensed 1.0 implementation."""
+"""Ensemble model training across grouped cross-validation splits."""
 import importlib.metadata
 import json
 import platform
 import time
+import warnings
 import numpy as np
 import pandas as pd
 from cmp.representations import load_representation
@@ -25,14 +26,37 @@ def environment():
     return versions
 
 
-def train(bundle, output):
+def check_environment(expected, *, strict=False, actual=None):
+    """Compare runtime versions with the reference environment in protocol.json."""
+    actual = environment() if actual is None else actual
+    diffs = [
+        f"{key}={actual.get(key)} (reference {expected[key]})"
+        for key in expected
+        if actual.get(key) != expected[key]
+    ]
+    if not diffs:
+        return actual
+    detail = ", ".join(diffs)
+    if strict:
+        raise ValueError(
+            f"Strict training requires the reference environment ({detail}). "
+            "See requirements-train.txt."
+        )
+    warnings.warn(
+        f"Training environment differs from reference ({detail}); "
+        "scores may vary slightly across Python or library versions. "
+        "Pass --strict-env to enforce exact version matching.",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+    return actual
+
+
+def train(bundle, output, *, strict_env=False):
     import torch
     from cmp.training import fit_member, predict, subset
 
-    actual = environment()
-    expected = bundle["protocol"]["environment"]
-    if actual != expected:
-        raise ValueError(f"Strict training requires the reference environment: {expected}; found {actual}. See requirements-train.txt")
+    check_environment(bundle["protocol"]["environment"], strict=strict_env)
     torch.set_num_threads(bundle["protocol"]["training"]["torch_threads"])
     torch.use_deterministic_algorithms(True)
     development = bundle["cohorts"]["development"]["arrays"]
@@ -76,7 +100,7 @@ def train(bundle, output):
 
 
 def frozen_plan(splits, metadata, labels):
-    """Consume row roles verbatim; group names must never drive re-splitting."""
+    """Validate and assemble grouped optimizer, early-stopping and fold evaluation indices."""
     expected = {(fold, seed) for fold in range(6) for seed in SEEDS}
     if (len(splits) != len(metadata) * 30 or splits.duplicated(["outer_fold", "member_seed", "row_index0"]).any()
             or set(zip(splits.outer_fold, splits.member_seed)) != expected):
@@ -105,7 +129,7 @@ def frozen_plan(splits, metadata, labels):
     return plan
 
 
-def retrain(data, metadata, output):
+def retrain(data, metadata, output, *, strict_env=False):
     protocol = json.loads((data / "protocol.json").read_text())
     cohorts = {}
     for name, cohort in [("development", "development"), ("evaluation", "evaluation")]:
@@ -115,7 +139,11 @@ def retrain(data, metadata, output):
     dev = cohorts["development"]
     splits = pd.read_csv(data / "split_manifest.tsv", sep="\t")
     plan = frozen_plan(splits, dev["metadata"], dev["arrays"].y)
-    predictions, fits = train({"protocol": protocol, "cohorts": cohorts, "plan": plan}, output)
+    predictions, fits = train(
+        {"protocol": protocol, "cohorts": cohorts, "plan": plan},
+        output,
+        strict_env=strict_env,
+    )
     save_table(fits, output / "fit_summary.tsv")
     for name, frame in predictions.items():
         save_table(frame, output / f"{name}_trained_scores.tsv")

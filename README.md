@@ -1,39 +1,53 @@
 # Antimicrobial Susceptibility Analysis Toolkit
 
-Python tools for antimicrobial susceptibility analysis, grouped model evaluation and concentration-series reporting.
+Python package (`cmp`) for short-time-course phenotypic antimicrobial susceptibility modeling, isolate-grouped validation, and minimum inhibitory concentration (MIC) endpoint derivation.
 
-Version 1.0 uses demonstration data.
+Release 1.0 ships with bundled demonstration datasets, precomputed ensemble predictions, and reference evaluation tables.
 
-## Install and run
+## Methodological overview
 
-With Python 3.12 or later, run these commands from the source repository.
+- **Multi-tower block-attention ensemble**: Encodes paired 8-point kinetic trajectories (30 to 135 min, baseline-centered at 15 min intervals) with 1D convolutional towers and discrete experimental conditions (bacterial species, antimicrobial agent or combination, and dilution concentration) with two-layer MLPs, fused through two-head scaled dot-product attention across five random seeds.
+- **Isolate-grouped validation**: Partitions development data with five-fold outer `StratifiedGroupKFold` and nested grouped early stopping so all wells from an isolate stay within a single split; time-series standardization is fitted strictly on optimizer partitions to prevent leakage.
+- **MIC endpoint derivation and off-scale comparison**: Translates binary per-well growth calls at a fixed 0.5 threshold into dilution-series MIC endpoints under replicate-consensus or triplicate-majority rules, flags non-reportable series (such as failed controls or discordant replicates), and evaluates exact and essential agreement across censored (`<=`, `>`, `>=`) reference qualifiers.
+
+## Package layout (`src/cmp/`)
+
+| Module | Responsibility |
+| --- | --- |
+| `schema.py`, `feature_schema.yaml`, `dataset.py` | Declarative column-to-block mapping, input validation, and NumPy block containers (`CMPArrays`) |
+| `representations.py`, `scaling.py` | Within-well baseline centering, finite differences, and training-partition standardization |
+| `models/multitower.py`, `torch_data.py` | Block-specific 1D CNN and MLP encoders, multi-head block attention fusion, and PyTorch dataset wrappers |
+| `training.py`, `retrain.py` | Grouped early-stopping optimization, 30-member ensemble fitting (25 cross-validation + 5 final models), and environment checks |
+| `mic_rules.py`, `evaluation.py`, `reproduce.py` | Classification metrics, dilution-series MIC rules, off-scale log2 comparisons, and the `ast-reproduce` CLI |
+
+## Installation and reproduction
+
+Requires Python 3.12 or later. Install from a local checkout and regenerate the evaluation tables from the saved ensemble scores:
 
 ```sh
 python -m pip install .
 ast-reproduce --mode saved --output outputs/demo
 ```
 
-You can also install the wheel from [release 1.0](https://github.com/yzdeng1417/ast-analysis-toolkit/releases/tag/1.0).
+Or install the standalone wheel from [Release 1.0](https://github.com/yzdeng1417/ast-analysis-toolkit/releases/tag/1.0):
 
 ```sh
 python -m pip install ast_analysis_toolkit-1.0-py3-none-any.whl
 ast-reproduce --mode saved --output outputs/demo
 ```
 
-Choose a new output directory for each run.
+Specify a non-existing `--output` directory for each run. Saved mode reproduces the files in [`tables/`](tables/):
 
-| File | Contents |
+| Output file | Contents |
 | --- | --- |
-| `classification.tsv` | Growth classification metrics for the demonstration subsets |
-| `mic_series.tsv` | Concentration-series endpoint estimates and comparisons |
-| `mic_counts.tsv`, `summary.json` | Counts from those demonstration calculations |
-| `provenance.json` | Input checksums, execution mode and data status |
+| `classification.tsv` | Per-cohort binary growth classification metrics across all, drug-exposed, and no-drug control wells |
+| `mic_series.tsv` | Derived MIC endpoints, quality flags, and log2 / essential-agreement comparisons per dilution series |
+| `mic_counts.tsv`, `summary.json` | Cohort-level counts of total, reportable, evaluated, exact, and essential-agreement series |
+| `provenance.json` | Execution mode, score source, and SHA-256 checksums of demonstration inputs |
 
-Saved mode uses the bundled model scores to reproduce the [example results](tables/).
+## Retraining from scratch
 
-## Retrain the demonstration model
-
-To repeat the training run, use Python 3.12.11 and install the pinned dependencies in a separate environment. Training runs on the CPU.
+CPU retraining requires PyTorch in addition to the core dependencies:
 
 ```sh
 python -m pip install -r requirements-train.txt
@@ -41,21 +55,19 @@ python -m pip install .
 ast-reproduce --mode train --output outputs/trained-demo
 ```
 
-For each of the five outer folds, five models predict growth for the held-out groups. Five final models predict growth for the evaluation subset. The supplied splits keep each isolate group together across training, early stopping and validation. Training writes model checkpoints, fitting logs and results.
+Training fits five seeded models per outer fold (25 models) for out-of-fold development predictions and five seeded final models on the full development cohort for held-out evaluation predictions, writing checkpoints (`models/*.pt`), per-epoch histories, `fit_summary.tsv`, and recalculated result tables.
 
-The demonstration uses a fixed classification threshold of 0.5. Model scores can vary with hardware and numerical libraries. See the [training protocol](src/cmp/data/demo/protocol.json).
+If the active Python or package versions differ from the reference environment recorded in [`protocol.json`](src/cmp/data/demo/protocol.json), `ast-reproduce --mode train` emits a `RuntimeWarning` noting potential floating-point variation and proceeds. Pass `--strict-env` to require exact matching against the pinned versions in [`requirements-train.txt`](requirements-train.txt) (Python 3.12.11).
 
-## Data and examples
+## Repository resources
 
-| Resource | Purpose |
+| Path | Description |
 | --- | --- |
-| [Demonstration inputs](src/cmp/data/demo/) | Paired measurements, growth labels, drug and species codes, and group assignments |
-| [Demonstration results](tables/) | Classification and concentration-series results for the full model |
-| [Blank collection template](templates/interlaboratory-data-collection/) | Fields for recording new measurements and independent references |
-| [Input and result checksums](input_sha256.json) | Integrity checks for this public copy |
-
-`row_index0` links each well to its feature-matrix row. `row_id` links predictions to concentration series. Shared no-drug controls count once in classification. The development subset uses replicate consensus, and the evaluation subset uses a majority of three replicates. See the [endpoint and off-scale comparison rules](src/cmp/mic_rules.py).
+| [`src/cmp/data/demo/`](src/cmp/data/demo/) | Demonstration feature matrices, split assignments, dilution-series links, saved scores, and relational schema notes |
+| [`tables/`](tables/) | Reference classification, MIC endpoint, training summary, and provenance outputs |
+| [`templates/interlaboratory-data-collection/`](templates/interlaboratory-data-collection/) | Blank multi-sheet workbook and field specifications for multi-center assay and reference recording |
+| [`tests/test_demo.py`](tests/test_demo.py) | Integration tests covering schema alignment, grouped split invariants, MIC derivation, and saved-mode parity |
 
 ## License
 
-The code, software documentation and blank template use the [MIT License](LICENSE). The demonstration data, saved predictions and result tables use [CC BY 4.0](licenses/CC-BY-4.0.txt). Credit **yzdeng1417 and contributors** and indicate any changes. See the [data license and attribution terms](DATA-USE.md). Dependencies retain their own licenses.
+Code, software documentation, and the blank data collection workbook are distributed under the [MIT License](LICENSE). Demonstration inputs, saved predictions, and result tables in `src/cmp/data/demo/` and `tables/` are distributed under [CC BY 4.0](licenses/CC-BY-4.0.txt); credit **yzdeng1417 and contributors** and indicate any modifications as detailed in [DATA-USE.md](DATA-USE.md). Third-party dependencies retain their respective licenses.

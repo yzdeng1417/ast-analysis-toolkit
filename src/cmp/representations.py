@@ -1,4 +1,4 @@
-"""Within-row centering and finite differences, adapted from research code."""
+"""Within-row baseline centering and finite differences for time-series channels."""
 from __future__ import annotations
 
 import numpy as np

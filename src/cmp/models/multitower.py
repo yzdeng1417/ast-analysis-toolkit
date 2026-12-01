@@ -1,11 +1,11 @@
-"""Multi-tower classifier with block-aware encoders and a choice of fusion.
+"""Multi-tower classifier with block-specific encoders and configurable fusion.
 
-Blocks are encoded independently to expose block-level structure to the rest of
-the pipeline (training, attribution, reporting). Two fusion strategies are
-available: a plain concat-MLP, and a block-attention fusion that produces
-per-sample softmax weights over blocks. These weights are internal model
-quantities, not causal explanations or validated feature importance. Both share the same prediction head, so swapping fusion never
-changes the loss / training loop.
+Each semantic feature block is encoded into a fixed-width representation by a
+1D convolutional tower (for time-series channels) or a two-layer MLP (for
+categorical condition blocks). Encoded blocks are combined either by
+concatenation or by multi-head scaled dot-product attention that computes
+per-sample softmax weights across blocks before passing the pooled vector to a
+shared binary classification head.
 """
 from __future__ import annotations
 
@@ -127,12 +127,12 @@ class _CurveEncoder(nn.Module):
 
 
 class _BlockAttention(nn.Module):
-    """Multi-head soft attention over [B, K, D] block embeddings.
+    """Multi-head scaled dot-product attention over ``[B, K, D]`` block embeddings.
 
-    Returns the pooled vector and per-block attention weights averaged across
-    heads (so the report still shows one weight per block). Multiple heads give
-    the model freedom to weight blocks differently per latent subspace, but
-    these weights do not establish causal or biological contribution.
+    Computes learned query-key softmax weights over the ``K`` blocks in each
+    head, pools value projections per head before an output linear projection,
+    and returns both the ``[B, D]`` pooled vector and head-averaged ``[B, K]``
+    attention weights.
     """
 
     def __init__(self, dim: int, n_heads: int = 2) -> None:

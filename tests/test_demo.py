@@ -10,7 +10,7 @@ import pandas as pd
 
 from cmp.dataset import load_cmp_tsv
 from cmp.reproduce import DATA, read_table, run
-from cmp.retrain import frozen_plan
+from cmp.retrain import check_environment, frozen_plan
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,6 +63,15 @@ class DemonstrationTest(unittest.TestCase):
             run(output, 'saved')
             for name in ('classification.tsv','mic_series.tsv','mic_counts.tsv','summary.json','provenance.json'):
                 self.assertEqual((output/name).read_bytes(), (ROOT/'tables'/name).read_bytes(), name)
+
+    def test_environment_check_warns_by_default_and_raises_when_strict(self):
+        expected = json.loads((DATA / 'protocol.json').read_text())['environment']
+        self.assertEqual(check_environment(expected, actual=dict(expected)), expected)
+        drifted = {**expected, 'python': '3.12.99'}
+        with self.assertWarnsRegex(RuntimeWarning, 'python=3.12.99'):
+            check_environment(expected, actual=drifted)
+        with self.assertRaisesRegex(ValueError, 'Strict training requires the reference environment'):
+            check_environment(expected, strict=True, actual=drifted)
 
 
 if __name__ == '__main__':

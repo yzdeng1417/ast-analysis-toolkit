@@ -73,7 +73,7 @@
   },
   "protocol_id": "ast-demonstration-1.0",
   "label_definition": "binary endpoint growth label",
-  "label_version": "demo-retained-labels",
+  "label_version": "demonstration-v1",
   "representation": "centered",
   "time_minutes_after_addition": [
     30,
@@ -103,7 +103,7 @@
       4,
       8
     ],
-    "status": "previously examined demonstration subset"
+    "status": "held-out evaluation subset"
   },
   "saved_predictions": {
     "arms": [

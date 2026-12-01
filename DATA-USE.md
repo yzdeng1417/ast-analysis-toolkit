@@ -4,7 +4,7 @@ Copyright (c) 2026 yzdeng1417 and contributors.
 
 ## License scope
 
-The demonstration data and results are licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**. This covers all files in `src/cmp/data/demo/` and `tables/`, together with `input_sha256.json`.
+The demonstration data and results are licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**. This covers all files in `src/cmp/data/demo/` and `tables/`.
 
 The full license is supplied in [licenses/CC-BY-4.0.txt](licenses/CC-BY-4.0.txt) and at the [official legal code](https://creativecommons.org/licenses/by/4.0/legalcode). Its attribution and other terms apply to sharing and adaptation, including commercial use.
 
